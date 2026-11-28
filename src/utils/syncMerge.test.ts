@@ -128,3 +128,26 @@ test('mergeSessionMessages deduplicates by id and sorts chronologically', () => 
     ],
   );
 });
+
+test('mergeWorkspaceSnapshots drops non-docx attachments and orphaned local files', () => {
+  const localSnap: WorkspaceSnapshot = {
+    sessions: [makeSession('session_orphaned', '2026-11-28T10:00:00.000Z', 1)],
+    files: [
+      {
+        ...makeFile('file_pptx_local', 'session_q4_ops', '2026-11-28T10:00:00.000Z'),
+        filename: 'Q4_Operations_Review.pptx',
+      },
+      makeFile('file_orphan_docx', 'session_orphaned', '2026-11-28T10:00:00.000Z'),
+    ],
+  };
+  const serverSnap: WorkspaceSnapshot = {
+    sessions: [makeSession('session_q4_ops', '2026-11-28T11:00:00.000Z', 2)],
+    files: [makeFile('file_q4_ops_brief', 'session_q4_ops', '2026-11-28T11:00:00.000Z')],
+  };
+
+  const merged = mergeWorkspaceSnapshots(localSnap, serverSnap, []);
+  assert.deepEqual(
+    merged.files.map((f) => f.id),
+    ['file_q4_ops_brief'],
+  );
+});

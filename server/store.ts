@@ -34,6 +34,7 @@ export function resolveWritableDataDir(preferredOverride?: string): string {
 
 interface PersistedIndex {
   version: 2;
+  engine?: string;
   sessions: ChatSession[];
   files: DocxAttachment[];
 }
@@ -119,8 +120,35 @@ export class WorkspaceStore {
       try {
         const raw = await fs.promises.readFile(this.indexPath, 'utf8');
         const parsed = JSON.parse(raw) as Partial<PersistedIndex>;
-        this.sessions = Array.isArray(parsed.sessions) ? parsed.sessions : [];
-        this.files = Array.isArray(parsed.files) ? parsed.files : [];
+        if (parsed.engine && parsed.engine !== 'docx') {
+          this.sessions = [];
+          this.files = [];
+        } else {
+          const rawFiles = Array.isArray(parsed.files) ? parsed.files : [];
+          const validFiles = rawFiles.filter((f) => {
+            if (!f || typeof f.id !== 'string' || typeof f.filename !== 'string') return false;
+            if (!f.filename.toLowerCase().endsWith('.docx')) return false;
+            try {
+              return fs.existsSync(this.resolveSafeFilePath(f.id));
+            } catch {
+              return false;
+            }
+          });
+          this.files = validFiles;
+          const validFileSessionIds = new Set(validFiles.map((f) => f.sessionId));
+          const rawSessions = Array.isArray(parsed.sessions) ? parsed.sessions : [];
+          if (rawFiles.length > 0 && validFiles.length === 0) {
+            this.sessions = [];
+          } else {
+            this.sessions = rawSessions.filter((s) => {
+              if (!s || typeof s.id !== 'string') return false;
+              if ((s.fileCount ?? 0) > 0 && !validFileSessionIds.has(s.id)) {
+                return fs.existsSync(path.resolve(this.sessionsDir, `${s.id}.json`));
+              }
+              return true;
+            });
+          }
+        }
       } catch {
         this.sessions = [];
         this.files = [];
@@ -190,6 +218,7 @@ export class WorkspaceStore {
         this.indexDirty = false;
         const payload: PersistedIndex = {
           version: 2,
+          engine: 'docx',
           sessions: this.sessions,
           files: this.files,
         };

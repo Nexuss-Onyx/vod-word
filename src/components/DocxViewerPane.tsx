@@ -18,7 +18,11 @@ import type {
   DocxViewerMode,
 } from '../types/vod';
 import { formatBytes } from '../utils/format';
-import { loadLocalFileBlob, saveLocalFileBlob } from '../utils/localWorkspaceDb';
+import {
+  deleteLocalFileBlob,
+  loadLocalFileBlob,
+  saveLocalFileBlob,
+} from '../utils/localWorkspaceDb';
 import { WordDocIcon } from './VodBrandMarks';
 
 interface DocxViewerPaneProps {
@@ -73,12 +77,21 @@ export function DocxViewerPane({ file, onClose, onAskToEdit }: DocxViewerPanePro
   useEffect(() => {
     let cancelled = false;
 
+    function isValidZipArrayBuffer(buf: ArrayBuffer | undefined): buf is ArrayBuffer {
+      if (!buf || buf.byteLength < 22) return false;
+      const bytes = new Uint8Array(buf);
+      return bytes[0] === 0x50 && bytes[1] === 0x4b;
+    }
+
     async function loadDocument() {
       setIsLoadingDoc(true);
       setRenderError(null);
       try {
         const cached = await loadLocalFileBlob(file.id);
-        let arrayBuffer = cached?.buffer;
+        let arrayBuffer = isValidZipArrayBuffer(cached?.buffer) ? cached?.buffer : undefined;
+        if (cached?.buffer && !arrayBuffer) {
+          void deleteLocalFileBlob(file.id);
+        }
         let resolvedInspection = cached?.inspection ?? null;
 
         if (!arrayBuffer || !resolvedInspection) {
@@ -95,7 +108,11 @@ export function DocxViewerPane({ file, onClose, onAskToEdit }: DocxViewerPanePro
             if (!binRes.ok) {
               throw new Error('Could not load .docx binary file.');
             }
-            arrayBuffer = await binRes.arrayBuffer();
+            const fetchedBuffer = await binRes.arrayBuffer();
+            if (!isValidZipArrayBuffer(fetchedBuffer)) {
+              throw new Error('Invalid .docx binary file.');
+            }
+            arrayBuffer = fetchedBuffer;
           }
           if (inspectRes && inspectRes.ok) {
             resolvedInspection = (await inspectRes.json()) as DocxInspection;
@@ -112,14 +129,19 @@ export function DocxViewerPane({ file, onClose, onAskToEdit }: DocxViewerPanePro
 
         if (previewHostRef.current) {
           previewHostRef.current.innerHTML = '';
-          await renderAsync(arrayBuffer, previewHostRef.current, undefined, {
-            className: 'docx',
-            inWrapper: true,
-            ignoreWidth: false,
-            ignoreHeight: false,
-            breakPages: true,
-            useBase64URL: true,
-          });
+          try {
+            await renderAsync(arrayBuffer, previewHostRef.current, undefined, {
+              className: 'docx',
+              inWrapper: true,
+              ignoreWidth: false,
+              ignoreHeight: false,
+              breakPages: true,
+              useBase64URL: true,
+            });
+          } catch (renderErr) {
+            void deleteLocalFileBlob(file.id);
+            throw renderErr;
+          }
           if (!cancelled) {
             requestAnimationFrame(() => updateFitScale());
           }

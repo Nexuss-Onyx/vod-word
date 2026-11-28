@@ -119,7 +119,16 @@ async function idbDelete(storeName: string, key: string): Promise<void> {
 export async function loadLocalMeta(): Promise<LocalWorkspaceMeta | null> {
   const mem = memoryMeta.get(META_SNAPSHOT_KEY) as LocalWorkspaceMeta | undefined;
   const fromDb = await idbGet<LocalWorkspaceMeta>(STORE_META, META_SNAPSHOT_KEY);
-  return fromDb || mem || null;
+  const meta = fromDb || mem || null;
+  if (!meta) return null;
+  return {
+    ...meta,
+    files: Array.isArray(meta.files)
+      ? meta.files.filter(
+          (f) => f && typeof f.filename === 'string' && f.filename.toLowerCase().endsWith('.docx'),
+        )
+      : [],
+  };
 }
 
 export async function saveLocalMeta(meta: {
@@ -194,6 +203,12 @@ export async function saveLocalFileBlob(
   };
   memoryBlobs.set(fileId, record);
   await idbPut(STORE_BLOBS, record);
+}
+
+export async function deleteLocalFileBlob(fileId: string): Promise<void> {
+  if (!fileId) return;
+  memoryBlobs.delete(fileId);
+  await idbDelete(STORE_BLOBS, fileId);
 }
 
 export async function prefetchFileToLocalCache(fileId: string): Promise<void> {

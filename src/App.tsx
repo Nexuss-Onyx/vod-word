@@ -127,6 +127,9 @@ export default function App() {
 
       setSessions(mergedSnap.sessions);
       setAllFiles(mergedSnap.files);
+      setViewerFile((prev) =>
+        prev && !prev.filename.toLowerCase().endsWith('.docx') ? null : prev,
+      );
 
       const savedId = (() => {
         try {

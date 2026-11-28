@@ -105,3 +105,63 @@ test('WorkspaceStore migrates legacy workspace.json into partitioned storage', a
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('WorkspaceStore ignores foreign pptx index/files and re-seeds clean docx workspace', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vod-store-foreign-'));
+  try {
+    fs.mkdirSync(path.join(tmpDir, 'files'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'files', 'file_q4_ops_deck.pptx'), 'PK\x03\x04pptx');
+    fs.writeFileSync(
+      path.join(tmpDir, 'index.json'),
+      JSON.stringify({
+        version: 3,
+        engine: 'pptx',
+        sessions: [
+          {
+            id: 'session_q4_deck',
+            title: 'Q4 Operations & Budget Review',
+            createdAt: '2026-11-28T18:17:47.930Z',
+            updatedAt: '2026-11-28T18:17:47.930Z',
+            messageCount: 2,
+            fileCount: 1,
+          },
+        ],
+        files: [
+          {
+            id: 'file_q4_ops_deck',
+            sessionId: 'session_q4_deck',
+            filename: 'Q4_Operations_Review.pptx',
+            title: 'Q4 Operations & Budget Review',
+            sizeBytes: 100,
+            createdAt: '2026-11-28T18:17:47.930Z',
+            updatedAt: '2026-11-28T18:17:47.930Z',
+            version: 1,
+            summary: 'foreign pptx',
+            pageCountEstimate: 1,
+            wordCount: 50,
+            source: 'generated',
+          },
+        ],
+      }),
+      'utf8',
+    );
+
+    const store = new WorkspaceStore(tmpDir);
+    await store.init();
+
+    const files = store.getAllFiles();
+    assert.equal(files.length > 0, true);
+    assert.equal(
+      files.every((f) => f.filename.toLowerCase().endsWith('.docx')),
+      true,
+    );
+    assert.equal(files.some((f) => f.id === 'file_q4_ops_deck'), false);
+    const seedFile = files.find((f) => f.id === 'file_q4_ops_brief');
+    assert.ok(seedFile);
+    const buf = await store.getFileBufferAsync(seedFile.id);
+    assert.equal(buf[0], 0x50);
+    assert.equal(buf[1], 0x4b);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

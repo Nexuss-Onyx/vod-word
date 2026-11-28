@@ -63,14 +63,18 @@ export function mergeWorkspaceSnapshots(
     }
   }
 
+  const isDocxFile = (file: DocxAttachment | undefined): file is DocxAttachment =>
+    Boolean(file && typeof file.filename === 'string' && file.filename.toLowerCase().endsWith('.docx'));
+
   const fileMap = new Map<string, DocxAttachment>();
   for (const f of serverSnap.files) {
-    if (!pendingDeleteIds.has(f.sessionId)) {
+    if (isDocxFile(f) && !pendingDeleteIds.has(f.sessionId)) {
       fileMap.set(f.id, f);
     }
   }
   for (const f of localSnap.files) {
-    if (pendingDeleteIds.has(f.sessionId)) continue;
+    if (!isDocxFile(f) || pendingDeleteIds.has(f.sessionId)) continue;
+    if (!sessionMap.has(f.sessionId)) continue;
     if (!fileMap.has(f.id)) {
       fileMap.set(f.id, f);
     }
