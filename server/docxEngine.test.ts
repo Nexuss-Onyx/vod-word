@@ -85,3 +85,53 @@ test('docxEngine creates, inspects, redlines, comments, and accepts tracked chan
   assert.equal(inspectedFinal.trackedChanges.length, 0);
   assert.ok(inspectedFinal.plainText.includes('Net 45'));
 });
+
+test('docxEngine strips illegal XML control characters and safely anchors comments after w:pPr/w:rPr', async () => {
+  const created = await createDocxFromSpec({
+    filename: 'Sanitized\u0000 Memo\u0007.docx',
+    title: 'Executive\u000B Brief',
+    subtitle: 'Control\u000C Char Check',
+    blocks: [
+      { type: 'heading1', text: '1. Overview\u0008' },
+      { type: 'paragraph', text: 'Reviewed vendor SLA\u0002 terms cleanly.' },
+    ],
+  });
+
+  // Confirm raw ZIP buffer preserved native DEFLATE extract version (2.0 = 0x14 = 20)
+  // First local file header bytes 4..5 are versionNeededToExtract (little-endian)
+  const extractVersion = created.buffer.readUInt16LE(4);
+  assert.equal(extractVersion, 20);
+
+  // Add comment anchored to heading1 (which contains <w:pPr>) and paragraph
+  const commented = await addCommentToDocxBuffer(
+    created.buffer,
+    'Heading review comment',
+    'Vod Word',
+    '1. Overview',
+  );
+  assert.equal(commented.anchored, true);
+
+  const inspected = await inspectDocxBuffer(commented.buffer, {
+    id: 'file_sanitized',
+    sessionId: 'session_sanitized',
+    filename: created.filename,
+    title: 'Executive Brief',
+    sizeBytes: commented.buffer.length,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    version: 1,
+    summary: 'Sanitized',
+    pageCountEstimate: 1,
+    wordCount: created.wordCount,
+    source: 'generated',
+  });
+
+  assert.equal(inspected.validation.valid, true);
+  assert.equal(inspected.comments.length, 1);
+  // Ensure commentRangeStart is NEVER placed inside <w:pPr>...</w:pPr>
+  assert.equal(
+    /<w:pPr\b[^>]*>(?:(?!<\/w:pPr>)[\s\S])*?<w:commentRangeStart/.test(inspected.documentXml),
+    false,
+  );
+});
+

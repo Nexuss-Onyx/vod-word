@@ -36,8 +36,12 @@ export function formatBytes(bytes: number): string {
   return `${mb.toFixed(2)} MB`;
 }
 
+export function stripInvalidXmlChars(text: string): string {
+  return (text ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '');
+}
+
 export function escapeXml(text: string): string {
-  return text
+  return stripInvalidXmlChars(text)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -293,20 +297,55 @@ export function validateOoxmlPackageEntries(
     }
   }
 
+  const contentTypes = entries['[Content_Types].xml'];
+  if (typeof contentTypes === 'string') {
+    if (!contentTypes.includes('<Types')) {
+      errors.push('[Content_Types].xml is missing <Types> root element.');
+    }
+    const overrideRegex = /<Override\b[^>]*PartName="([^"]+)"/g;
+    let m: RegExpExecArray | null;
+    while ((m = overrideRegex.exec(contentTypes)) !== null) {
+      const partName = m[1].replace(/^\/+/, '');
+      if (partName && !(partName in entries)) {
+        errors.push(`[Content_Types].xml references missing part: ${partName}`);
+      }
+    }
+  }
+
+  const rootRels = entries['_rels/.rels'];
+  if (typeof rootRels === 'string' && !rootRels.includes('word/document.xml')) {
+    errors.push('_rels/.rels is missing officeDocument relationship to word/document.xml.');
+  }
+
+  if ('word/comments.xml' in entries) {
+    if (typeof contentTypes === 'string' && !contentTypes.includes('/word/comments.xml')) {
+      errors.push('[Content_Types].xml is missing Override for /word/comments.xml.');
+    }
+    const docRels = entries['word/_rels/document.xml.rels'];
+    if (typeof docRels !== 'string' || !docRels.includes('relationships/comments')) {
+      errors.push('word/_rels/document.xml.rels is missing relationship for comments.xml.');
+    }
+  }
+
   const docXml = entries['word/document.xml'];
   if (typeof docXml === 'string') {
     if (!docXml.includes('<w:document') || !docXml.includes('<w:body')) {
       errors.push('word/document.xml is missing <w:document> or <w:body> root elements.');
     }
-    const openBodies = (docXml.match(/<w:body\b/g) ?? []).length;
-    const closeBodies = (docXml.match(/<\/w:body>/g) ?? []).length;
-    if (openBodies !== closeBodies) {
-      errors.push('Unbalanced <w:body> tags in word/document.xml.');
-    }
-    const openPs = (docXml.match(/<w:p(?:\s|>)/g) ?? []).length;
-    const closePs = (docXml.match(/<\/w:p>/g) ?? []).length;
-    if (openPs !== closePs) {
-      errors.push(`Unbalanced <w:p> paragraph tags (${openPs} open vs ${closePs} close).`);
+    const tagPairs: Array<[string, RegExp, RegExp]> = [
+      ['w:body', /<w:body(?:\s|>)/g, /<\/w:body>/g],
+      ['w:p', /<w:p(?:\s|>)/g, /<\/w:p>/g],
+      ['w:tbl', /<w:tbl(?:\s|>)/g, /<\/w:tbl>/g],
+      ['w:tr', /<w:tr(?:\s|>)/g, /<\/w:tr>/g],
+      ['w:tc', /<w:tc(?:\s|>)/g, /<\/w:tc>/g],
+      ['w:r', /<w:r(?:\s|>)/g, /<\/w:r>/g],
+    ];
+    for (const [tag, openRe, closeRe] of tagPairs) {
+      const openCount = (docXml.match(openRe) ?? []).length;
+      const closeCount = (docXml.match(closeRe) ?? []).length;
+      if (openCount !== closeCount) {
+        errors.push(`Unbalanced <${tag}> tags (${openCount} open vs ${closeCount} close).`);
+      }
     }
   }
 

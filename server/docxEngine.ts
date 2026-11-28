@@ -35,6 +35,7 @@ import {
   extractTrackedChangesFromXml,
   mergeAdjacentRunsInXml,
   sanitizeDocxFilename,
+  stripInvalidXmlChars,
   unescapeXml,
   validateOoxmlPackageEntries,
 } from './docxUtils.ts';
@@ -80,17 +81,18 @@ export interface CreateDocxInput {
 }
 
 function parseInlineRuns(text: string, defaultBold = false, defaultItalic = false): TextRun[] {
+  const cleanText = stripInvalidXmlChars(text);
   // Supports lightweight **bold** and *italic* inline markers cleanly without literal asterisks
   const runs: TextRun[] = [];
   const tokenRegex = /(\*\*[^*]+\*\*|\*[^*]+\*)/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
-  while ((match = tokenRegex.exec(text)) !== null) {
+  while ((match = tokenRegex.exec(cleanText)) !== null) {
     if (match.index > lastIndex) {
       runs.push(
         new TextRun({
-          text: text.slice(lastIndex, match.index),
+          text: cleanText.slice(lastIndex, match.index),
           bold: defaultBold,
           italics: defaultItalic,
         }),
@@ -117,10 +119,10 @@ function parseInlineRuns(text: string, defaultBold = false, defaultItalic = fals
     lastIndex = match.index + token.length;
   }
 
-  if (lastIndex < text.length) {
+  if (lastIndex < cleanText.length) {
     runs.push(
       new TextRun({
-        text: text.slice(lastIndex),
+        text: cleanText.slice(lastIndex),
         bold: defaultBold,
         italics: defaultItalic,
       }),
@@ -135,7 +137,7 @@ function parseInlineRuns(text: string, defaultBold = false, defaultItalic = fals
 }
 
 function splitLines(raw: string | undefined): string[] {
-  return (raw ?? '')
+  return stripInvalidXmlChars(raw ?? '')
     .split(/\r?\n/)
     .map((line) => line.trimEnd())
     .filter((line, idx, arr) => line.length > 0 || (arr.length === 1 && idx === 0));
@@ -148,16 +150,20 @@ function resolveAlignment(align?: 'left' | 'center' | 'right') {
 }
 
 /**
- * Strips ZIP folder entries (ending with slash) per skills/docx/SKILL.md cloud co-editing
- * compatibility rule and validates core OOXML parts.
+ * Strips ZIP folder entries (ending with slash) per cloud co-editing compatibility
+ * rules and validates core OOXML parts. When the input buffer already has no directory
+ * entries and passes OOXML validation (e.g., direct docx/fflate Packer output),
+ * preserves the exact binary to keep native DEFLATE header metadata intact.
  */
 async function repackWithoutDirectoryEntries(rawBuffer: Buffer): Promise<Buffer> {
   const zip = await JSZip.loadAsync(rawBuffer);
   const cleanZip = new JSZip();
   const entries: Record<string, string | Uint8Array> = {};
+  let hasDirectoryEntries = false;
 
   for (const [name, fileObj] of Object.entries(zip.files)) {
     if (fileObj.dir || name.endsWith('/')) {
+      hasDirectoryEntries = true;
       continue;
     }
     const isText = name.endsWith('.xml') || name.endsWith('.rels');
@@ -175,6 +181,10 @@ async function repackWithoutDirectoryEntries(rawBuffer: Buffer): Promise<Buffer>
   const validation = validateOoxmlPackageEntries(entries);
   if (!validation.valid) {
     throw new Error(`OOXML validation failed: ${validation.errors.join('; ')}`);
+  }
+
+  if (!hasDirectoryEntries) {
+    return rawBuffer;
   }
 
   return Buffer.from(
@@ -212,15 +222,18 @@ export async function createDocxFromSpec(input: CreateDocxInput): Promise<{
   const hasExplicitCover = input.blocks.some((b) => b.type === 'cover_page');
 
   // Document Title & Subtitle (skip if user explicitly provided a cover_page block)
-  if (!hasExplicitCover && input.title) {
-    countWords(input.title);
+  const cleanTitle = stripInvalidXmlChars(input.title || '');
+  const cleanSubtitle = stripInvalidXmlChars(input.subtitle || '');
+
+  if (!hasExplicitCover && cleanTitle) {
+    countWords(cleanTitle);
     children.push(
       new Paragraph({
         heading: HeadingLevel.TITLE,
-        spacing: { before: 0, after: input.subtitle ? 80 : 200 },
+        spacing: { before: 0, after: cleanSubtitle ? 80 : 200 },
         children: [
           new TextRun({
-            text: input.title,
+            text: cleanTitle,
             font: 'Calibri',
             size: 44, // 22pt
             bold: true,
@@ -231,8 +244,8 @@ export async function createDocxFromSpec(input: CreateDocxInput): Promise<{
     );
   }
 
-  if (!hasExplicitCover && input.subtitle) {
-    countWords(input.subtitle);
+  if (!hasExplicitCover && cleanSubtitle) {
+    countWords(cleanSubtitle);
     children.push(
       new Paragraph({
         spacing: { before: 0, after: 240 },
@@ -246,7 +259,7 @@ export async function createDocxFromSpec(input: CreateDocxInput): Promise<{
         },
         children: [
           new TextRun({
-            text: input.subtitle,
+            text: cleanSubtitle,
             font: 'Calibri',
             size: 22, // 11pt
             color: '475569',
@@ -685,9 +698,9 @@ export async function createDocxFromSpec(input: CreateDocxInput): Promise<{
   }
 
   const doc = new Document({
-    creator: input.author || 'Vod Word Autonomous Officer',
-    title: input.title,
-    description: input.subtitle || input.title,
+    creator: stripInvalidXmlChars(input.author || 'Vod Word Autonomous Officer'),
+    title: cleanTitle,
+    description: cleanSubtitle || cleanTitle,
     features: {
       updateFields: true,
     },
@@ -1028,10 +1041,11 @@ export async function editDocxBuffer(
       }
     }
 
-    const sectPrIdx = docXml.lastIndexOf('<w:sectPr');
     const insertionPayload = insertXmlChunks.join('');
-    if (sectPrIdx !== -1) {
-      docXml = `${docXml.slice(0, sectPrIdx)}${insertionPayload}${docXml.slice(sectPrIdx)}`;
+    const bodyEndSectPrMatch = docXml.match(/(<w:sectPr\b[\s\S]*?<\/w:sectPr>|<w:sectPr\b[^>]*\/>)\s*<\/w:body>/);
+    if (bodyEndSectPrMatch && bodyEndSectPrMatch.index !== undefined) {
+      const insertAt = bodyEndSectPrMatch.index;
+      docXml = `${docXml.slice(0, insertAt)}${insertionPayload}${docXml.slice(insertAt)}`;
     } else {
       docXml = docXml.replace('</w:body>', `${insertionPayload}</w:body>`);
     }
@@ -1081,7 +1095,11 @@ export async function addCommentToDocxBuffer(
     .slice(0, 3) || 'VW';
 
   const newCommentXml = `<w:comment w:id="${nextId}" w:author="${escapeXml(author)}" w:date="${dateIso}" w:initials="${escapeXml(initials)}"><w:p><w:r><w:t xml:space="preserve">${escapeXml(commentText)}</w:t></w:r></w:p></w:comment>`;
-  commentsXml = commentsXml.replace('</w:comments>', `${newCommentXml}</w:comments>`);
+  if (commentsXml.includes('</w:comments>')) {
+    commentsXml = commentsXml.replace('</w:comments>', `${newCommentXml}</w:comments>`);
+  } else {
+    commentsXml = commentsXml.replace(/<w:comments([^>]*)\/>/, `<w:comments$1>${newCommentXml}</w:comments>`);
+  }
   zip.file('word/comments.xml', commentsXml);
 
   // Ensure [Content_Types].xml includes comments override
@@ -1089,10 +1107,13 @@ export async function addCommentToDocxBuffer(
   if (ctEntry) {
     let ctXml = await ctEntry.async('string');
     if (!ctXml.includes('/word/comments.xml')) {
-      ctXml = ctXml.replace(
-        '</Types>',
-        '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/></Types>',
-      );
+      const overrideTag =
+        '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>';
+      if (ctXml.includes('</Types>')) {
+        ctXml = ctXml.replace('</Types>', `${overrideTag}</Types>`);
+      } else {
+        ctXml = ctXml.replace(/<Types([^>]*)\/>/, `<Types$1>${overrideTag}</Types>`);
+      }
       zip.file('[Content_Types].xml', ctXml);
     }
   }
@@ -1105,13 +1126,39 @@ export async function addCommentToDocxBuffer(
     if (!relsXml.includes('relationships/comments')) {
       const relIds = Array.from(relsXml.matchAll(/Id="rId(\d+)"/g)).map((m) => Number(m[1]));
       const nextRid = `rId${relIds.length > 0 ? Math.max(...relIds) + 1 : 10}`;
-      relsXml = relsXml.replace(
-        '</Relationships>',
-        `<Relationship Id="${nextRid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/></Relationships>`,
-      );
+      const relTag = `<Relationship Id="${nextRid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/>`;
+      if (relsXml.includes('</Relationships>')) {
+        relsXml = relsXml.replace('</Relationships>', `${relTag}</Relationships>`);
+      } else {
+        relsXml = relsXml.replace(/<Relationships([^>]*)\/>/, `<Relationships$1>${relTag}</Relationships>`);
+      }
       zip.file(relsPath, relsXml);
     }
+  } else {
+    zip.file(
+      relsPath,
+      '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/></Relationships>',
+    );
   }
+
+  const anchorParagraphWithComment = (pXml: string): string | null => {
+    const innerCloseIdx = pXml.lastIndexOf('</w:p>');
+    if (innerCloseIdx === -1) return null;
+    // Always skip <w:pPr>...</w:pPr> (which may itself contain <w:rPr>!) before finding the first <w:r>
+    const pPrEndMatch = pXml.match(/<\/w:pPr>/);
+    const bodyStart =
+      pPrEndMatch && pPrEndMatch.index !== undefined
+        ? pPrEndMatch.index + pPrEndMatch[0].length
+        : pXml.indexOf('>') + 1;
+    if (bodyStart <= 0 || bodyStart > innerCloseIdx) return null;
+
+    const tail = pXml.slice(bodyStart, innerCloseIdx);
+    const runMatch = tail.match(/<w:r(?:\s|>)/);
+    const startInsertPos =
+      runMatch && runMatch.index !== undefined ? bodyStart + runMatch.index : bodyStart;
+
+    return `${pXml.slice(0, startInsertPos)}<w:commentRangeStart w:id="${nextId}"/>${pXml.slice(startInsertPos, innerCloseIdx)}<w:commentRangeEnd w:id="${nextId}"/><w:r><w:commentReference w:id="${nextId}"/></w:r></w:p>`;
+  };
 
   // Anchor comment range markers into word/document.xml
   let anchored = false;
@@ -1120,10 +1167,8 @@ export async function addCommentToDocxBuffer(
     const pMatches = docXml.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g) ?? [];
     for (const pXml of pMatches) {
       if (pXml.includes(escapedAnchor)) {
-        const innerCloseIdx = pXml.lastIndexOf('</w:p>');
-        const firstRunIdx = pXml.indexOf('<w:r');
-        if (firstRunIdx !== -1 && innerCloseIdx !== -1) {
-          const updatedP = `${pXml.slice(0, firstRunIdx)}<w:commentRangeStart w:id="${nextId}"/>${pXml.slice(firstRunIdx, innerCloseIdx)}<w:commentRangeEnd w:id="${nextId}"/><w:r><w:commentReference w:id="${nextId}"/></w:r></w:p>`;
+        const updatedP = anchorParagraphWithComment(pXml);
+        if (updatedP) {
           docXml = docXml.replace(pXml, updatedP);
           anchored = true;
           break;
@@ -1133,15 +1178,17 @@ export async function addCommentToDocxBuffer(
   }
 
   if (!anchored) {
-    // Fallback: attach to the first paragraph with text
-    const firstP = docXml.match(/<w:p\b[^>]*>[\s\S]*?<w:r\b[\s\S]*?<\/w:p>/);
-    if (firstP) {
-      const pXml = firstP[0];
-      const firstRunIdx = pXml.indexOf('<w:r');
-      const innerCloseIdx = pXml.lastIndexOf('</w:p>');
-      const updatedP = `${pXml.slice(0, firstRunIdx)}<w:commentRangeStart w:id="${nextId}"/>${pXml.slice(firstRunIdx, innerCloseIdx)}<w:commentRangeEnd w:id="${nextId}"/><w:r><w:commentReference w:id="${nextId}"/></w:r></w:p>`;
-      docXml = docXml.replace(pXml, updatedP);
-      anchored = true;
+    // Fallback: attach to the first paragraph containing a text run
+    const pMatches = docXml.match(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g) ?? [];
+    for (const pXml of pMatches) {
+      if (/<w:r(?:\s|>)/.test(pXml)) {
+        const updatedP = anchorParagraphWithComment(pXml);
+        if (updatedP) {
+          docXml = docXml.replace(pXml, updatedP);
+          anchored = true;
+          break;
+        }
+      }
     }
   }
 

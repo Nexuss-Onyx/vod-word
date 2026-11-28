@@ -1,5 +1,7 @@
-import { Download, Eye, X } from 'lucide-react';
+import { Download, Eye, Loader2, X } from 'lucide-react';
+import { useState } from 'react';
 import type { DocxAttachment } from '../types/vod';
+import { downloadVerifiedDocxFile } from '../utils/downloadDocx';
 import { categorizeFilesByTime, formatBytes, formatClockTime } from '../utils/format';
 import { WordDocIcon } from './VodBrandMarks';
 
@@ -18,9 +20,25 @@ export function AllFilesModal({
   onClose,
   onOpenFile,
 }: AllFilesModalProps) {
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
   if (!isOpen) return null;
 
   const groups = categorizeFilesByTime(files);
+
+  const handleDownload = async (file: DocxAttachment) => {
+    if (downloadingId) return;
+    setDownloadingId(file.id);
+    setDownloadError(null);
+    try {
+      await downloadVerifiedDocxFile(file);
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : 'Failed to download .docx file.');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   return (
     <div
@@ -50,6 +68,11 @@ export function AllFilesModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
+          {downloadError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700">
+              {downloadError}
+            </div>
+          )}
           {groups.length === 0 ? (
             <div className="p-8 text-center text-sm text-[#585470]">
               No .docx files in this task yet.
@@ -90,14 +113,19 @@ export function AllFilesModal({
                           <Eye className="w-3.5 h-3.5" />
                           <span>Open</span>
                         </button>
-                        <a
-                          href={`/api/files/${encodeURIComponent(file.id)}/download`}
-                          download={file.filename}
-                          className="px-3 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-white bg-[#185ABD] hover:bg-[#103F91] inline-flex items-center gap-1.5 whitespace-nowrap"
+                        <button
+                          type="button"
+                          disabled={downloadingId === file.id}
+                          onClick={() => void handleDownload(file)}
+                          className="px-3 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-white bg-[#185ABD] hover:bg-[#103F91] disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                         >
-                          <Download className="w-3.5 h-3.5" />
+                          {downloadingId === file.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Download className="w-3.5 h-3.5" />
+                          )}
                           <span>Download</span>
-                        </a>
+                        </button>
                       </div>
                     </div>
                   ))}

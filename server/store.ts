@@ -129,7 +129,22 @@ export class WorkspaceStore {
             if (!f || typeof f.id !== 'string' || typeof f.filename !== 'string') return false;
             if (!f.filename.toLowerCase().endsWith('.docx')) return false;
             try {
-              return fs.existsSync(this.resolveSafeFilePath(f.id));
+              const target = this.resolveSafeFilePath(f.id);
+              if (!fs.existsSync(target)) return false;
+              const fd = fs.openSync(target, 'r');
+              try {
+                const header = Buffer.alloc(4);
+                const bytesRead = fs.readSync(fd, header, 0, 4, 0);
+                return (
+                  bytesRead === 4 &&
+                  header[0] === 0x50 &&
+                  header[1] === 0x4b &&
+                  header[2] === 0x03 &&
+                  header[3] === 0x04
+                );
+              } finally {
+                fs.closeSync(fd);
+              }
             } catch {
               return false;
             }

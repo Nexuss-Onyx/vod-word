@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  escapeXml,
   sanitizeDocxFilename,
   formatBytes,
   mergeAdjacentRunsInXml,
@@ -84,10 +85,20 @@ test('validateOoxmlPackageEntries rejects directory entries and unbalanced tags'
   assert.equal(bad.errors.length >= 2, true);
 
   const good = validateOoxmlPackageEntries({
-    '[Content_Types].xml': '<Types/>',
-    '_rels/.rels': '<Relationships/>',
+    '[Content_Types].xml': '<Types><Override PartName="/word/document.xml" ContentType="application/xml"/></Types>',
+    '_rels/.rels': '<Relationships><Relationship Id="rId1" Target="word/document.xml"/></Relationships>',
     'word/document.xml': '<w:document><w:body><w:p><w:r><w:t>OK</w:t></w:r></w:p></w:body></w:document>',
   });
   assert.equal(good.valid, true);
   assert.equal(good.errors.length, 0);
+
+  const missingCommentRel = validateOoxmlPackageEntries({
+    '[Content_Types].xml': '<Types/>',
+    '_rels/.rels': '<Relationships><Relationship Id="rId1" Target="word/document.xml"/></Relationships>',
+    'word/document.xml': '<w:document><w:body><w:p><w:r><w:t>OK</w:t></w:r></w:p></w:body></w:document>',
+    'word/comments.xml': '<w:comments/>',
+  });
+  assert.equal(missingCommentRel.valid, false);
+  assert.equal(escapeXml('A\u0000B\u000BC & D'), 'ABC &amp; D');
 });
+

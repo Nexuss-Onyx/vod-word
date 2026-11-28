@@ -17,6 +17,7 @@ import type {
   DocxInspection,
   DocxViewerMode,
 } from '../types/vod';
+import { downloadVerifiedDocxFile } from '../utils/downloadDocx';
 import { formatBytes } from '../utils/format';
 import {
   deleteLocalFileBlob,
@@ -39,6 +40,20 @@ export function DocxViewerPane({ file, onClose, onAskToEdit }: DocxViewerPanePro
   const [inspection, setInspection] = useState<DocxInspection | null>(null);
   const [zoomMode, setZoomMode] = useState<'fit' | number>('fit');
   const [computedScale, setComputedScale] = useState(1);
+  const [isDownloading, setIsDownloading] = useState(false);
+
+  const handleDownload = async () => {
+    if (isDownloading) return;
+    setIsDownloading(true);
+    setRenderError(null);
+    try {
+      await downloadVerifiedDocxFile(file);
+    } catch (err) {
+      setRenderError(err instanceof Error ? err.message : 'Failed to download .docx file.');
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   const scrollHostRef = useRef<HTMLDivElement>(null);
   const previewHostRef = useRef<HTMLDivElement>(null);
@@ -196,15 +211,20 @@ export function DocxViewerPane({ file, onClose, onAskToEdit }: DocxViewerPanePro
             <span className="sm:hidden">Edit</span>
           </button>
 
-          <a
-            href={`/api/files/${encodeURIComponent(file.id)}/download`}
-            download={file.filename}
+          <button
+            type="button"
+            disabled={isDownloading}
+            onClick={() => void handleDownload()}
             aria-label={`Download ${file.filename}`}
-            className="px-2 sm:px-2.5 py-1.5 min-h-[34px] rounded-lg text-xs font-medium text-white bg-[#185ABD] hover:bg-[#103F91] inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="px-2 sm:px-2.5 py-1.5 min-h-[34px] rounded-lg text-xs font-medium text-white bg-[#185ABD] hover:bg-[#103F91] disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 shrink-0" />
+            {isDownloading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+            ) : (
+              <Download className="w-3.5 h-3.5 shrink-0" />
+            )}
             <span className="hidden sm:inline">Download</span>
-          </a>
+          </button>
 
           <button
             type="button"

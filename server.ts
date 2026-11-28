@@ -164,6 +164,16 @@ async function startServer() {
         return;
       }
       const buffer = await workspaceStore.getFileBufferAsync(fileId);
+      if (
+        buffer.length < 22 ||
+        buffer[0] !== 0x50 ||
+        buffer[1] !== 0x4b ||
+        buffer[2] !== 0x03 ||
+        buffer[3] !== 0x04
+      ) {
+        res.status(500).json({ error: 'Stored .docx file is corrupted or invalid.' });
+        return;
+      }
       const inline = req.query.inline === '1';
       res.setHeader(
         'Content-Type',
@@ -173,8 +183,9 @@ async function startServer() {
         'Content-Disposition',
         `${inline ? 'inline' : 'attachment'}; filename="${meta.filename}"`,
       );
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-      res.setHeader('ETag', `"${fileId}"`);
+      res.setHeader('Content-Length', String(buffer.length));
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       res.send(buffer);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'File read error.';
@@ -196,7 +207,7 @@ async function startServer() {
       }
       const buffer = await workspaceStore.getFileBufferAsync(fileId);
       const inspection = await inspectDocxBuffer(buffer, meta);
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       res.json(inspection);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to inspect .docx file.';
