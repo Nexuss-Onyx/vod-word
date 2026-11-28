@@ -4,7 +4,6 @@ import {
   type FunctionDeclaration,
   GoogleGenAI,
   type Part,
-  ThinkingLevel,
   Type,
 } from '@google/genai';
 import type { AgentToolStep, DocxAttachment } from '../src/types/vod.ts';
@@ -18,8 +17,17 @@ import {
   searchDocxBuffer,
 } from './docxEngine.ts';
 import { formatBytes } from './docxUtils.ts';
+import {
+  buildThinkingConfigForModel,
+  classifyModelError,
+  extractErrorMessage,
+  ModelCooldownTracker,
+  type ModelSpec,
+} from './modelRouter.ts';
 import { workspaceStore } from './store.ts';
 import { buildVodWordSystemPrompt } from './systemPrompt.ts';
+
+const modelCooldownTracker = new ModelCooldownTracker();
 
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -197,20 +205,178 @@ const TOOL_DECLARATIONS: FunctionDeclaration[] = [
 ];
 
 export interface AgentStreamEvent {
-  type: 'thought_delta' | 'text_delta' | 'tool_update' | 'done' | 'error';
+  type: 'model_selected' | 'thought_delta' | 'text_delta' | 'tool_update' | 'done' | 'error';
   payload: unknown;
+}
+
+interface StreamIterationResult {
+  model: ModelSpec;
+  collectedModelParts: Part[];
+  collectedFunctionCalls: FunctionCall[];
+  turnText: string;
+  thoughtDeltaText: string;
+}
+
+async function streamIterationWithFallback(params: {
+  ai: GoogleGenAI;
+  contents: Content[];
+  systemInstruction: string;
+  abortSignal?: AbortSignal;
+  lastModelUsed?: string;
+  onEvent: (ev: AgentStreamEvent) => void;
+}): Promise<StreamIterationResult> {
+  const candidates = modelCooldownTracker.getOrderedCandidates();
+  let lastError: unknown = null;
+  let fallbackFrom: string | undefined;
+
+  for (const candidate of candidates) {
+    if (params.abortSignal?.aborted) {
+      throw new Error('Request aborted by client.');
+    }
+
+    const baseThinkingConfig = buildThinkingConfigForModel(candidate);
+    const thinkingAttempts: Array<ReturnType<typeof buildThinkingConfigForModel>> =
+      baseThinkingConfig ? [baseThinkingConfig, undefined] : [undefined];
+
+    for (const thinkingConfig of thinkingAttempts) {
+      let emittedAnyChunk = false;
+      const collectedModelParts: Part[] = [];
+      const collectedFunctionCalls: FunctionCall[] = [];
+      let turnText = '';
+      let thoughtDeltaText = '';
+      let notifiedModel = false;
+
+      const notifyModelIfNeeded = () => {
+        if (notifiedModel) return;
+        notifiedModel = true;
+        if (params.lastModelUsed !== candidate.id || fallbackFrom) {
+          params.onEvent({
+            type: 'model_selected',
+            payload: {
+              model: candidate.id,
+              label: candidate.label,
+              tier: candidate.tier,
+              rpdLimit: candidate.rpdLimit,
+              fallbackFrom,
+            },
+          });
+        }
+      };
+
+      try {
+        const stream = await params.ai.models.generateContentStream({
+          model: candidate.id,
+          contents: params.contents,
+          config: {
+            systemInstruction: params.systemInstruction,
+            ...(thinkingConfig ? { thinkingConfig } : {}),
+            tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
+            abortSignal: params.abortSignal,
+          },
+        });
+
+        for await (const chunk of stream) {
+          if (params.abortSignal?.aborted) {
+            break;
+          }
+          const candidateParts = chunk.candidates?.[0]?.content?.parts ?? [];
+          for (const part of candidateParts) {
+            // Preserve thoughtSignature and functionCall parts faithfully for multi-turn continuity
+            if (part.functionCall) {
+              emittedAnyChunk = true;
+              notifyModelIfNeeded();
+              collectedFunctionCalls.push(part.functionCall);
+              collectedModelParts.push(part);
+            } else if (part.thought && part.text) {
+              emittedAnyChunk = true;
+              notifyModelIfNeeded();
+              thoughtDeltaText += part.text;
+              params.onEvent({
+                type: 'thought_delta',
+                payload: { delta: part.text, model: candidate.id },
+              });
+            } else if (part.text) {
+              emittedAnyChunk = true;
+              notifyModelIfNeeded();
+              turnText += part.text;
+              params.onEvent({
+                type: 'text_delta',
+                payload: { delta: part.text, model: candidate.id },
+              });
+              collectedModelParts.push(part);
+            } else if (part.thoughtSignature) {
+              collectedModelParts.push(part);
+            }
+          }
+        }
+
+        if (emittedAnyChunk || collectedModelParts.length > 0 || params.abortSignal?.aborted) {
+          modelCooldownTracker.clearCooldown(candidate.id);
+          return {
+            model: candidate,
+            collectedModelParts,
+            collectedFunctionCalls,
+            turnText,
+            thoughtDeltaText,
+          };
+        }
+
+        // Empty response with no error — treat as healthy completion
+        return {
+          model: candidate,
+          collectedModelParts,
+          collectedFunctionCalls,
+          turnText,
+          thoughtDeltaText,
+        };
+      } catch (err) {
+        if (params.abortSignal?.aborted) {
+          return {
+            model: candidate,
+            collectedModelParts,
+            collectedFunctionCalls,
+            turnText,
+            thoughtDeltaText,
+          };
+        }
+
+        if (emittedAnyChunk) {
+          throw err;
+        }
+
+        lastError = err;
+        const disposition = classifyModelError(err, Boolean(thinkingConfig));
+        if (disposition.action === 'fail_immediately') {
+          throw new Error(disposition.reason);
+        }
+        if (disposition.action === 'retry_without_thinking') {
+          continue;
+        }
+
+        modelCooldownTracker.markCooldown(candidate.id, disposition.cooldownMs);
+        fallbackFrom = fallbackFrom ?? candidate.id;
+        break;
+      }
+    }
+  }
+
+  throw new Error(
+    `All configured Gemini models failed. Last error: ${extractErrorMessage(lastError)}`,
+  );
 }
 
 export async function runAutonomousWordAgent(params: {
   sessionId: string;
   userPrompt: string;
   attachedFileId?: string;
+  abortSignal?: AbortSignal;
   onEvent: (ev: AgentStreamEvent) => void;
 }): Promise<{
   assistantText: string;
   thoughtText: string;
   toolSteps: AgentToolStep[];
   attachments: DocxAttachment[];
+  modelUsed?: string;
 }> {
   const ai = getGeminiClient();
   const systemInstruction = buildVodWordSystemPrompt();
@@ -250,60 +416,39 @@ export async function runAutonomousWordAgent(params: {
   const toolSteps: AgentToolStep[] = [];
   const producedAttachments: DocxAttachment[] = [];
   let accumulatedThoughts = '';
-  let finalAssistantText = '';
+  let accumulatedAssistantText = '';
+  let modelUsed: string | undefined;
 
   const maxIterations = 10;
 
   for (let iteration = 0; iteration < maxIterations; iteration++) {
-    const stream = await ai.models.generateContentStream({
-      model: 'gemini-4-hydrogen',
+    if (params.abortSignal?.aborted) break;
+
+    const iterationResult = await streamIterationWithFallback({
+      ai,
       contents,
-      config: {
-        systemInstruction,
-        thinkingConfig: {
-          thinkingLevel: ThinkingLevel.HIGH,
-          includeThoughts: true,
-        },
-        tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
-      },
+      systemInstruction,
+      abortSignal: params.abortSignal,
+      lastModelUsed: modelUsed,
+      onEvent: params.onEvent,
     });
 
-    const collectedModelParts: Part[] = [];
-    const collectedFunctionCalls: FunctionCall[] = [];
-    let turnText = '';
-
-    for await (const chunk of stream) {
-      const candidateParts = chunk.candidates?.[0]?.content?.parts ?? [];
-      for (const part of candidateParts) {
-        // Preserve thoughtSignature and functionCall parts faithfully for multi-turn continuity
-        if (part.functionCall) {
-          collectedFunctionCalls.push(part.functionCall);
-          collectedModelParts.push(part);
-        } else if (part.thought && part.text) {
-          accumulatedThoughts += part.text;
-          params.onEvent({
-            type: 'thought_delta',
-            payload: { delta: part.text },
-          });
-        } else if (part.text) {
-          turnText += part.text;
-          params.onEvent({
-            type: 'text_delta',
-            payload: { delta: part.text },
-          });
-          collectedModelParts.push(part);
-        } else if (part.thoughtSignature) {
-          collectedModelParts.push(part);
-        }
-      }
+    modelUsed = iterationResult.model.id;
+    accumulatedThoughts += iterationResult.thoughtDeltaText;
+    if (iterationResult.turnText) {
+      accumulatedAssistantText += iterationResult.turnText;
     }
 
-    if (collectedModelParts.length > 0) {
-      contents.push({ role: 'model', parts: collectedModelParts });
+    if (iterationResult.collectedModelParts.length > 0) {
+      contents.push({ role: 'model', parts: iterationResult.collectedModelParts });
     }
 
+    if (params.abortSignal?.aborted) {
+      break;
+    }
+
+    const collectedFunctionCalls = iterationResult.collectedFunctionCalls;
     if (collectedFunctionCalls.length === 0) {
-      finalAssistantText = turnText.trim();
       break;
     }
 
@@ -551,17 +696,17 @@ export async function runAutonomousWordAgent(params: {
     });
   }
 
-  if (!finalAssistantText) {
-    finalAssistantText =
-      producedAttachments.length > 0
-        ? `Ready: **${producedAttachments.map((f) => f.filename).join(', ')}**.`
-        : 'Completed.';
-  }
+  const finalAssistantText =
+    accumulatedAssistantText.trim() ||
+    (producedAttachments.length > 0
+      ? `Ready: **${producedAttachments.map((f) => f.filename).join(', ')}**.`
+      : 'Completed.');
 
   return {
     assistantText: finalAssistantText,
     thoughtText: accumulatedThoughts.trim(),
     toolSteps,
     attachments: producedAttachments,
+    modelUsed,
   };
 }
