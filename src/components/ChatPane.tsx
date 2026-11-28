@@ -36,7 +36,6 @@ interface ChatPaneProps {
   allFiles: DocxAttachment[];
   activeFileId: string | null;
   isStreaming: boolean;
-  liveModel: string | null;
   liveThoughtText: string;
   liveSteps: AgentToolStep[];
   liveText: string;
@@ -84,7 +83,6 @@ export function ChatPane({
   allFiles,
   activeFileId,
   isStreaming,
-  liveModel,
   liveThoughtText,
   liveSteps,
   liveText,
@@ -328,8 +326,8 @@ export function ChatPane({
                   )}
 
                   <div className="mt-4 pt-2.5 border-t border-[#ECEFF7] flex items-center justify-between gap-3 text-[11px] text-[#585470]">
-                    <span className="font-mono-tabular whitespace-nowrap truncate">
-                      Vod Word{msg.model ? ` · ${msg.model}` : ''} · {formatClockTime(msg.createdAt)}
+                    <span className="font-mono-tabular whitespace-nowrap">
+                      Vod Word · {formatClockTime(msg.createdAt)}
                     </span>
 
                     <div className="flex items-center gap-3 shrink-0">
@@ -390,16 +388,8 @@ export function ChatPane({
                 ) : (
                   !liveThoughtText &&
                   liveSteps.length === 0 && (
-                    <div className="text-xs text-[#585470]">
-                      Streaming response{liveModel ? ` via ${liveModel}` : ''}...
-                    </div>
+                    <div className="text-xs text-[#585470]">Thinking...</div>
                   )
-                )}
-
-                {liveModel && (
-                  <div className="mt-3 pt-2 border-t border-[#ECEFF7] text-[11px] text-[#585470] font-mono-tabular">
-                    Live SSE · {liveModel}
-                  </div>
                 )}
               </div>
             </div>

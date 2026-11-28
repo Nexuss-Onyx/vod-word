@@ -205,7 +205,7 @@ const TOOL_DECLARATIONS: FunctionDeclaration[] = [
 ];
 
 export interface AgentStreamEvent {
-  type: 'model_selected' | 'thought_delta' | 'text_delta' | 'tool_update' | 'done' | 'error';
+  type: 'thought_delta' | 'text_delta' | 'tool_update' | 'done' | 'error';
   payload: unknown;
 }
 
@@ -222,12 +222,10 @@ async function streamIterationWithFallback(params: {
   contents: Content[];
   systemInstruction: string;
   abortSignal?: AbortSignal;
-  lastModelUsed?: string;
   onEvent: (ev: AgentStreamEvent) => void;
 }): Promise<StreamIterationResult> {
   const candidates = modelCooldownTracker.getOrderedCandidates();
   let lastError: unknown = null;
-  let fallbackFrom: string | undefined;
 
   for (const candidate of candidates) {
     if (params.abortSignal?.aborted) {
@@ -244,24 +242,6 @@ async function streamIterationWithFallback(params: {
       const collectedFunctionCalls: FunctionCall[] = [];
       let turnText = '';
       let thoughtDeltaText = '';
-      let notifiedModel = false;
-
-      const notifyModelIfNeeded = () => {
-        if (notifiedModel) return;
-        notifiedModel = true;
-        if (params.lastModelUsed !== candidate.id || fallbackFrom) {
-          params.onEvent({
-            type: 'model_selected',
-            payload: {
-              model: candidate.id,
-              label: candidate.label,
-              tier: candidate.tier,
-              rpdLimit: candidate.rpdLimit,
-              fallbackFrom,
-            },
-          });
-        }
-      };
 
       try {
         const stream = await params.ai.models.generateContentStream({
@@ -284,24 +264,21 @@ async function streamIterationWithFallback(params: {
             // Preserve thoughtSignature and functionCall parts faithfully for multi-turn continuity
             if (part.functionCall) {
               emittedAnyChunk = true;
-              notifyModelIfNeeded();
               collectedFunctionCalls.push(part.functionCall);
               collectedModelParts.push(part);
             } else if (part.thought && part.text) {
               emittedAnyChunk = true;
-              notifyModelIfNeeded();
               thoughtDeltaText += part.text;
               params.onEvent({
                 type: 'thought_delta',
-                payload: { delta: part.text, model: candidate.id },
+                payload: { delta: part.text },
               });
             } else if (part.text) {
               emittedAnyChunk = true;
-              notifyModelIfNeeded();
               turnText += part.text;
               params.onEvent({
                 type: 'text_delta',
-                payload: { delta: part.text, model: candidate.id },
+                payload: { delta: part.text },
               });
               collectedModelParts.push(part);
             } else if (part.thoughtSignature) {
@@ -354,7 +331,6 @@ async function streamIterationWithFallback(params: {
         }
 
         modelCooldownTracker.markCooldown(candidate.id, disposition.cooldownMs);
-        fallbackFrom = fallbackFrom ?? candidate.id;
         break;
       }
     }
@@ -376,7 +352,6 @@ export async function runAutonomousWordAgent(params: {
   thoughtText: string;
   toolSteps: AgentToolStep[];
   attachments: DocxAttachment[];
-  modelUsed?: string;
 }> {
   const ai = getGeminiClient();
   const systemInstruction = buildVodWordSystemPrompt();
@@ -417,7 +392,6 @@ export async function runAutonomousWordAgent(params: {
   const producedAttachments: DocxAttachment[] = [];
   let accumulatedThoughts = '';
   let accumulatedAssistantText = '';
-  let modelUsed: string | undefined;
 
   const maxIterations = 10;
 
@@ -429,11 +403,9 @@ export async function runAutonomousWordAgent(params: {
       contents,
       systemInstruction,
       abortSignal: params.abortSignal,
-      lastModelUsed: modelUsed,
       onEvent: params.onEvent,
     });
 
-    modelUsed = iterationResult.model.id;
     accumulatedThoughts += iterationResult.thoughtDeltaText;
     if (iterationResult.turnText) {
       accumulatedAssistantText += iterationResult.turnText;
@@ -707,6 +679,5 @@ export async function runAutonomousWordAgent(params: {
     thoughtText: accumulatedThoughts.trim(),
     toolSteps,
     attachments: producedAttachments,
-    modelUsed,
   };
 }

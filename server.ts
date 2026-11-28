@@ -5,7 +5,6 @@ import path from 'node:path';
 import { inspectDocxBuffer } from './server/docxEngine.ts';
 import { isValidEntityId, sanitizeDocxFilename } from './server/docxUtils.ts';
 import { runAutonomousWordAgent } from './server/geminiAgent.ts';
-import { GEMINI_MODEL_PRIORITY } from './server/modelRouter.ts';
 import { workspaceStore } from './server/store.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -18,16 +17,7 @@ async function startServer() {
   app.use(express.json({ limit: '20mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({
-      ok: true,
-      service: 'vod-word',
-      models: GEMINI_MODEL_PRIORITY.map((m) => ({
-        id: m.id,
-        label: m.label,
-        tier: m.tier,
-        rpdLimit: m.rpdLimit,
-      })),
-    });
+    res.json({ ok: true, service: 'vod-word' });
   });
 
   app.get('/api/workspace', (_req, res) => {
@@ -318,7 +308,6 @@ async function startServer() {
         sessionId,
         role: 'assistant',
         content: result.assistantText,
-        model: result.modelUsed,
         thoughtText: result.thoughtText || undefined,
         toolSteps: result.toolSteps.length > 0 ? result.toolSteps : undefined,
         attachments: result.attachments.length > 0 ? result.attachments : undefined,
