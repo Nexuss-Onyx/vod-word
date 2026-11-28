@@ -39,10 +39,10 @@ export function SessionSidebar({
       />
       <aside
         aria-label="Chat History"
-        className="fixed lg:static inset-y-0 left-0 z-40 w-72 border-r border-[#D9E1EF] bg-[#ECEFF7] flex flex-col shrink-0"
+        className="fixed lg:static inset-y-0 left-0 z-40 w-[min(85vw,18rem)] lg:w-72 border-r border-[#D9E1EF] bg-[#ECEFF7] flex flex-col shrink-0 shadow-xl lg:shadow-none"
       >
         <div className="p-3.5 border-b border-[#D9E1EF] flex items-center gap-2 bg-[#F4F6FB]">
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 text-[#585470] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <label htmlFor="session-search" className="sr-only">
               Search chats
@@ -53,20 +53,20 @@ export function SessionSidebar({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search chats..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-[#D9E1EF] rounded-lg text-[#1E1935] placeholder:text-[#706B88] focus:outline-none focus:border-[#185ABD]"
+              className="w-full pl-8 pr-3 py-2 sm:py-1.5 text-sm sm:text-xs bg-white border border-[#D9E1EF] rounded-lg text-[#1E1935] placeholder:text-[#706B88] focus:outline-none focus:border-[#185ABD]"
             />
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close chat history"
-            className="p-1.5 rounded-lg text-[#585470] hover:text-[#2E2252] hover:bg-[#D9E1EF]/60 cursor-pointer"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg text-[#585470] hover:text-[#2E2252] hover:bg-[#D9E1EF]/60 flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-2.5 py-2.5 space-y-1">
+        <div className="flex-1 overflow-y-auto px-2.5 py-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-1">
           {isLoading ? (
             <div className="space-y-2 px-1 py-2">
               <div className="h-11 rounded-lg bg-[#D9E1EF]/60 animate-pulse" />
@@ -82,7 +82,7 @@ export function SessionSidebar({
               return (
                 <div
                   key={session.id}
-                  className={`group flex items-start gap-2 rounded-lg px-2.5 py-2 transition-colors ${
+                  className={`group flex items-center gap-2 rounded-lg px-2.5 py-2.5 sm:py-2 transition-colors ${
                     isActive
                       ? 'bg-white border border-[#C7D8F4] shadow-[0_1px_2px_rgba(46,34,82,0.06)]'
                       : 'border border-transparent hover:bg-white/65'
@@ -117,7 +117,7 @@ export function SessionSidebar({
                       type="button"
                       onClick={() => onDeleteSession(session.id)}
                       aria-label={`Delete chat ${session.title}`}
-                      className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-md text-[#585470] hover:text-red-600 hover:bg-red-50 transition-all cursor-pointer shrink-0"
+                      className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100 p-2 -mr-1 rounded-md text-[#585470] hover:text-red-600 hover:bg-red-50 transition-all cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

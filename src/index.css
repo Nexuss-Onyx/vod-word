@@ -38,6 +38,7 @@
   body,
   #root {
     height: 100%;
+    overflow: hidden;
     font-family: var(--font-body);
     background-color: var(--vod-canvas);
     color: var(--vod-ink);
@@ -61,14 +62,30 @@
   font-variant-numeric: tabular-nums;
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Clean Microsoft Word Print-Layout page presentation inside docx-preview */
 .docx-viewer-host .docx-wrapper {
   background: transparent !important;
-  padding: 24px 14px !important;
+  padding: 14px 8px !important;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 22px;
+  gap: 16px;
+}
+
+@media (min-width: 640px) {
+  .docx-viewer-host .docx-wrapper {
+    padding: 24px 14px !important;
+    gap: 22px;
+  }
 }
 
 .docx-viewer-host .docx-wrapper > section.docx {

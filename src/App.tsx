@@ -506,7 +506,7 @@ export default function App() {
   return (
     <div
       data-vod-app="word"
-      className="h-screen w-screen overflow-hidden flex flex-col bg-[#F4F6FB] text-[#1E1935]"
+      className="h-[100dvh] w-full overflow-hidden flex flex-col bg-[#F4F6FB] text-[#1E1935]"
     >
       <TopBar
         onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
@@ -525,36 +525,42 @@ export default function App() {
         />
 
         <div className="flex-1 flex min-w-0 min-h-0 overflow-hidden">
-          <ChatPane
-            sessionId={activeSessionId}
-            messages={messages}
-            allFiles={allFiles}
-            activeFileId={viewerFile?.id ?? null}
-            isStreaming={isStreaming}
-            liveThoughtText={liveThoughtText}
-            liveSteps={liveSteps}
-            liveText={liveText}
-            pendingFileAttachment={pendingFileAttachment}
-            onClearPendingFile={() => setPendingFileAttachment(null)}
-            onSelectPendingFile={(file) => setPendingFileAttachment(file)}
-            onAttachUploadedFile={(file) => {
-              setPendingFileAttachment(file);
-              const nextSessionFiles = [file, ...sessionFiles];
-              const nextAllFiles = [file, ...allFiles];
-              setSessionFiles(nextSessionFiles);
-              setAllFiles(nextAllFiles);
-              void saveLocalMeta({
-                sessions: sessionsRef.current,
-                files: nextAllFiles,
-                activeSessionId,
-              });
-            }}
-            onSendMessage={handleSendMessage}
-            onStopStreaming={handleStopStreaming}
-            onRegenerateMessage={handleRegenerateMessage}
-            onOpenFile={(file) => setViewerFile(file)}
-            onViewAllFiles={() => setIsAllFilesOpen(true)}
-          />
+          <div
+            className={`${
+              viewerFile ? 'hidden lg:flex' : 'flex'
+            } flex-1 min-w-0 min-h-0 overflow-hidden`}
+          >
+            <ChatPane
+              sessionId={activeSessionId}
+              messages={messages}
+              allFiles={allFiles}
+              activeFileId={viewerFile?.id ?? null}
+              isStreaming={isStreaming}
+              liveThoughtText={liveThoughtText}
+              liveSteps={liveSteps}
+              liveText={liveText}
+              pendingFileAttachment={pendingFileAttachment}
+              onClearPendingFile={() => setPendingFileAttachment(null)}
+              onSelectPendingFile={(file) => setPendingFileAttachment(file)}
+              onAttachUploadedFile={(file) => {
+                setPendingFileAttachment(file);
+                const nextSessionFiles = [file, ...sessionFiles];
+                const nextAllFiles = [file, ...allFiles];
+                setSessionFiles(nextSessionFiles);
+                setAllFiles(nextAllFiles);
+                void saveLocalMeta({
+                  sessions: sessionsRef.current,
+                  files: nextAllFiles,
+                  activeSessionId,
+                });
+              }}
+              onSendMessage={handleSendMessage}
+              onStopStreaming={handleStopStreaming}
+              onRegenerateMessage={handleRegenerateMessage}
+              onOpenFile={(file) => setViewerFile(file)}
+              onViewAllFiles={() => setIsAllFilesOpen(true)}
+            />
+          </div>
 
           {viewerFile && (
             <DocxViewerPane
@@ -562,7 +568,10 @@ export default function App() {
               onClose={() => setViewerFile(null)}
               onAskToEdit={(file) => {
                 setPendingFileAttachment(file);
-                document.getElementById('vod-chat-input')?.focus();
+                if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                  setViewerFile(null);
+                }
+                setTimeout(() => document.getElementById('vod-chat-input')?.focus(), 40);
               }}
             />
           )}

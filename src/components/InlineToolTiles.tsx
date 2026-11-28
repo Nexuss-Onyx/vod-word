@@ -61,16 +61,18 @@ export function InlineToolTiles({ steps, isTurnActive }: InlineToolTilesProps) {
             steps.map((step) => (
               <span
                 key={step.id}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F4F6FB] border border-[#D9E1EF] text-[11px] text-[#1E1935]"
+                className="max-w-full inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F4F6FB] border border-[#D9E1EF] text-[11px] text-[#1E1935] break-words"
               >
                 {step.status === 'error' ? (
                   <AlertCircle className="w-3 h-3 text-[#DC2626] shrink-0" />
                 ) : (
                   <Check className="w-3 h-3 text-[#16A34A] shrink-0" />
                 )}
-                <span className="font-medium">{step.label}</span>
+                <span className="font-medium break-words">{step.label}</span>
                 {step.summary && (
-                  <span className="text-[#585470] font-mono-tabular">· {step.summary}</span>
+                  <span className="text-[#585470] font-mono-tabular break-all sm:break-words">
+                    · {step.summary}
+                  </span>
                 )}
               </span>
             ))}
@@ -80,7 +82,7 @@ export function InlineToolTiles({ steps, isTurnActive }: InlineToolTilesProps) {
           {steps.map((step) => (
             <span
               key={step.id}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F4F6FB] border border-[#D9E1EF] text-[11px] text-[#1E1935]"
+              className="max-w-full inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F4F6FB] border border-[#D9E1EF] text-[11px] text-[#1E1935] break-words"
             >
               {step.status === 'started' && (
                 <Play className="w-3 h-3 text-[#585470] shrink-0" />
@@ -94,8 +96,8 @@ export function InlineToolTiles({ steps, isTurnActive }: InlineToolTilesProps) {
               {step.status === 'error' && (
                 <AlertCircle className="w-3 h-3 text-[#DC2626] shrink-0" />
               )}
-              <span className="font-medium">{step.label}</span>
-              <span className="text-[#585470]">
+              <span className="font-medium break-words">{step.label}</span>
+              <span className="text-[#585470] break-words">
                 {step.status === 'started'
                   ? 'Started'
                   : step.status === 'processing'

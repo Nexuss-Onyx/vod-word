@@ -141,6 +141,9 @@ export function ChatPane({
     const trimmed = input.trim();
     if (!trimmed || isStreaming) return;
     setInput('');
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+    }
     onSendMessage(trimmed);
   };
 
@@ -209,11 +212,11 @@ export function ChatPane({
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-4 sm:px-6 py-6"
+        className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6"
       >
-        <div className="max-w-3xl mx-auto space-y-6">
+        <div className="max-w-3xl mx-auto space-y-5 sm:space-y-6">
           {messages.length === 0 && !isStreaming && (
-            <div className="py-10">
+            <div className="py-6 sm:py-10">
               <div className="flex items-center gap-2 text-xs font-medium">
                 <span className="text-[#2E2252] font-semibold">Vod Suite</span>
                 <span aria-hidden="true" className="text-[#C3CFE4]">
@@ -259,7 +262,7 @@ export function ChatPane({
             if (msg.role === 'user') {
               return (
                 <div key={msg.id} className="flex flex-col items-end">
-                  <div className="max-w-xl rounded-xl border border-[#C7D8F4] bg-[#E8F0FC]/70 px-4 py-3 text-[15px] leading-relaxed text-[#1E1935]">
+                  <div className="max-w-[92%] sm:max-w-xl rounded-xl border border-[#C7D8F4] bg-[#E8F0FC]/70 px-3.5 sm:px-4 py-2.5 sm:py-3 text-[15px] leading-relaxed text-[#1E1935] break-words">
                     <p className="whitespace-pre-wrap">{msg.content}</p>
                     {msg.attachments && msg.attachments.length > 0 && (
                       <div className="mt-2.5 flex flex-wrap gap-2">
@@ -268,11 +271,11 @@ export function ChatPane({
                             key={att.id}
                             type="button"
                             onClick={() => onOpenFile(att)}
-                            className="inline-flex items-center gap-2 rounded-lg bg-white border border-[#C7D8F4] px-2.5 py-1.5 text-xs font-medium text-[#1E1935] hover:border-[#185ABD] cursor-pointer"
+                            className="max-w-full inline-flex items-center gap-2 rounded-lg bg-white border border-[#C7D8F4] px-2.5 py-1.5 text-xs font-medium text-[#1E1935] hover:border-[#185ABD] cursor-pointer"
                           >
-                            <FileText className="w-3.5 h-3.5 text-[#185ABD]" />
-                            <span>{att.filename}</span>
-                            <span className="text-[#585470] font-mono-tabular">
+                            <FileText className="w-3.5 h-3.5 text-[#185ABD] shrink-0" />
+                            <span className="truncate">{att.filename}</span>
+                            <span className="text-[#585470] font-mono-tabular shrink-0">
                               {formatBytes(att.sizeBytes)}
                             </span>
                           </button>
@@ -288,16 +291,16 @@ export function ChatPane({
             }
 
             return (
-              <article key={msg.id} className="flex items-start gap-3">
+              <article key={msg.id} className="flex items-start gap-2.5 sm:gap-3">
                 {/* Abstract Vod Brand Emblem */}
                 <div
                   aria-hidden="true"
-                  className="w-9 h-9 rounded-xl bg-white border border-[#D9E1EF] flex items-center justify-center shrink-0 mt-0.5 shadow-[0_1px_3px_rgba(46,34,82,0.06)]"
+                  className="hidden sm:flex w-9 h-9 rounded-xl bg-white border border-[#D9E1EF] items-center justify-center shrink-0 mt-0.5 shadow-[0_1px_3px_rgba(46,34,82,0.06)]"
                 >
                   <VodLogo className="w-5 h-5" />
                 </div>
 
-                <div className="flex-1 min-w-0 rounded-xl bg-white border border-[#D9E1EF] px-5 py-4 shadow-[0_1px_3px_rgba(46,34,82,0.04)]">
+                <div className="flex-1 min-w-0 rounded-xl bg-white border border-[#D9E1EF] px-3.5 py-3 sm:px-5 sm:py-4 shadow-[0_1px_3px_rgba(46,34,82,0.04)]">
                   {msg.thoughtText && (
                     <ThinkingCard thoughtText={msg.thoughtText} isStreaming={false} />
                   )}
@@ -306,7 +309,7 @@ export function ChatPane({
                     <InlineToolTiles steps={msg.toolSteps} isTurnActive={false} />
                   )}
 
-                  <div className="text-[15px] leading-[1.65] text-[#1E1935] space-y-2.5 [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1 [&_strong]:font-semibold [&_code]:font-mono-tabular [&_code]:text-[13px] [&_code]:bg-[#F4F6FB] [&_code]:border [&_code]:border-[#D9E1EF] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_h1]:text-lg [&_h1]:font-bold [&_h2]:text-base [&_h2]:font-semibold [&_table]:w-full [&_table]:border-collapse [&_th]:bg-[#ECEFF7] [&_th]:text-left [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_th]:font-semibold [&_td]:border-t [&_td]:border-[#D9E1EF] [&_td]:px-3 [&_td]:py-2 [&_td]:text-xs">
+                  <div className="text-[15px] leading-[1.65] text-[#1E1935] break-words space-y-2.5 [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1 [&_strong]:font-semibold [&_code]:font-mono-tabular [&_code]:text-[13px] [&_code]:bg-[#F4F6FB] [&_code]:border [&_code]:border-[#D9E1EF] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_pre]:overflow-x-auto [&_h1]:text-lg [&_h1]:font-bold [&_h2]:text-base [&_h2]:font-semibold [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_th]:bg-[#ECEFF7] [&_th]:text-left [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_th]:font-semibold [&_td]:border-t [&_td]:border-[#D9E1EF] [&_td]:px-3 [&_td]:py-2 [&_td]:text-xs">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
                   </div>
 
@@ -325,8 +328,8 @@ export function ChatPane({
                     />
                   )}
 
-                  <div className="mt-4 pt-2.5 border-t border-[#ECEFF7] flex items-center justify-between gap-3 text-[11px] text-[#585470]">
-                    <span className="font-mono-tabular whitespace-nowrap">
+                  <div className="mt-4 pt-2.5 border-t border-[#ECEFF7] flex items-center justify-between gap-2 sm:gap-3 text-[11px] text-[#585470]">
+                    <span className="font-mono-tabular whitespace-nowrap truncate">
                       Vod Word · {formatClockTime(msg.createdAt)}
                     </span>
 
@@ -334,7 +337,7 @@ export function ChatPane({
                       <button
                         type="button"
                         onClick={() => handleCopy(msg.id, msg.content)}
-                        className="inline-flex items-center gap-1 hover:text-[#185ABD] transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 py-1 sm:py-0 hover:text-[#185ABD] transition-colors cursor-pointer whitespace-nowrap"
                       >
                         {copiedId === msg.id ? (
                           <Check className="w-3.5 h-3.5 text-[#16A34A]" />
@@ -348,7 +351,7 @@ export function ChatPane({
                         type="button"
                         disabled={isStreaming}
                         onClick={() => onRegenerateMessage(msg.id)}
-                        className="inline-flex items-center gap-1 hover:text-[#185ABD] transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                        className="inline-flex items-center gap-1 py-1 sm:py-0 hover:text-[#185ABD] transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Regenerate</span>
@@ -361,15 +364,15 @@ export function ChatPane({
           })}
 
           {isStreaming && (
-            <div className="flex items-start gap-3" aria-live="polite">
+            <div className="flex items-start gap-2.5 sm:gap-3" aria-live="polite">
               <div
                 aria-hidden="true"
-                className="w-9 h-9 rounded-xl bg-white border border-[#D9E1EF] flex items-center justify-center shrink-0 mt-0.5"
+                className="hidden sm:flex w-9 h-9 rounded-xl bg-white border border-[#D9E1EF] items-center justify-center shrink-0 mt-0.5"
               >
                 <Loader2 className="w-4 h-4 animate-spin text-[#185ABD]" />
               </div>
 
-              <div className="flex-1 min-w-0 rounded-xl bg-white border border-[#D9E1EF] px-5 py-4 shadow-[0_1px_3px_rgba(46,34,82,0.04)]">
+              <div className="flex-1 min-w-0 rounded-xl bg-white border border-[#D9E1EF] px-3.5 py-3 sm:px-5 sm:py-4 shadow-[0_1px_3px_rgba(46,34,82,0.04)]">
                 <ThinkingCard
                   thoughtText={liveThoughtText}
                   isStreaming={!liveText && liveSteps.length === 0}
@@ -378,7 +381,7 @@ export function ChatPane({
                 <InlineToolTiles steps={liveSteps} isTurnActive={true} />
 
                 {liveText ? (
-                  <div className="text-[15px] leading-[1.65] text-[#1E1935] space-y-2.5 [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1 [&_strong]:font-semibold">
+                  <div className="text-[15px] leading-[1.65] text-[#1E1935] break-words space-y-2.5 [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1 [&_strong]:font-semibold [&_code]:font-mono-tabular [&_code]:text-[13px] [&_code]:bg-[#F4F6FB] [&_code]:border [&_code]:border-[#D9E1EF] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>{liveText}</ReactMarkdown>
                     <span
                       aria-hidden="true"
@@ -403,14 +406,14 @@ export function ChatPane({
           type="button"
           onClick={() => scrollToBottom(true)}
           aria-label="Scroll to latest message"
-          className="absolute right-6 bottom-28 z-20 w-10 h-10 rounded-full bg-white border border-[#D9E1EF] shadow-[0_4px_14px_rgba(46,34,82,0.12)] flex items-center justify-center text-[#2E2252] hover:text-[#185ABD] hover:border-[#185ABD] transition-colors cursor-pointer"
+          className="absolute right-4 sm:right-6 bottom-24 sm:bottom-28 z-20 w-10 h-10 rounded-full bg-white border border-[#D9E1EF] shadow-[0_4px_14px_rgba(46,34,82,0.12)] flex items-center justify-center text-[#2E2252] hover:text-[#185ABD] hover:border-[#185ABD] transition-colors cursor-pointer"
         >
           <ArrowDown className="w-4 h-4" />
         </button>
       )}
 
       {/* Branded Enterprise Composer */}
-      <div className="bg-[#F4F6FB] px-4 sm:px-6 pb-4 pt-2 shrink-0">
+      <div className="bg-[#F4F6FB] px-3 sm:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-4 pt-2 shrink-0">
         <form onSubmit={handleSubmit} className="max-w-3xl mx-auto relative">
           <AttachmentPopover
             isOpen={isAttachmentMenuOpen}
@@ -432,24 +435,24 @@ export function ChatPane({
           />
 
           {pendingFileAttachment && (
-            <div className="mb-2 inline-flex items-center gap-2 rounded-lg border border-[#C7D8F4] bg-white px-3 py-1.5 text-xs text-[#1E1935] shadow-xs">
+            <div className="mb-2 max-w-full inline-flex items-center gap-2 rounded-lg border border-[#C7D8F4] bg-white px-3 py-1.5 text-xs text-[#1E1935] shadow-xs">
               <WordDocIcon className="w-5 h-5 shrink-0" />
-              <span className="font-medium">{pendingFileAttachment.filename}</span>
-              <span className="text-[#585470] font-mono-tabular">
+              <span className="font-medium truncate">{pendingFileAttachment.filename}</span>
+              <span className="text-[#585470] font-mono-tabular shrink-0">
                 {formatBytes(pendingFileAttachment.sizeBytes)}
               </span>
               <button
                 type="button"
                 onClick={onClearPendingFile}
                 aria-label={`Remove ${pendingFileAttachment.filename}`}
-                className="ml-0.5 text-[#585470] hover:text-[#2E2252] cursor-pointer"
+                className="ml-0.5 p-1 -mr-1 text-[#585470] hover:text-[#2E2252] cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
 
-          <div className="rounded-xl border border-[#C3CFE4] bg-white shadow-[0_2px_10px_rgba(46,34,82,0.05)] focus-within:border-[#185ABD] focus-within:ring-2 focus-within:ring-[#185ABD]/15 transition-all flex items-end gap-2 px-3 py-2.5">
+          <div className="rounded-xl border border-[#C3CFE4] bg-white shadow-[0_2px_10px_rgba(46,34,82,0.05)] focus-within:border-[#185ABD] focus-within:ring-2 focus-within:ring-[#185ABD]/15 transition-all flex items-end gap-2 px-2.5 sm:px-3 py-2 sm:py-2.5">
             {/* Icon-only attachment button */}
             <button
               type="button"
@@ -458,7 +461,7 @@ export function ChatPane({
               aria-expanded={isAttachmentMenuOpen}
               disabled={isStreaming}
               onClick={() => setIsAttachmentMenuOpen((v) => !v)}
-              className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-50 ${
+              className={`w-10 h-10 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-50 ${
                 isAttachmentMenuOpen
                   ? 'bg-[#E8F0FC] text-[#185ABD]'
                   : 'text-[#585470] hover:text-[#185ABD] hover:bg-[#E8F0FC]/70'
@@ -475,10 +478,14 @@ export function ChatPane({
               ref={textareaRef}
               rows={1}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                setInput(e.target.value);
+                e.currentTarget.style.height = 'auto';
+                e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 144)}px`;
+              }}
               onKeyDown={handleKeyDown}
               placeholder="Message Vod Word (.docx)..."
-              className="flex-1 resize-none bg-transparent py-2 text-sm text-[#1E1935] placeholder:text-[#706B88] focus:outline-none max-h-36"
+              className="flex-1 min-w-0 resize-none bg-transparent py-2 text-base sm:text-sm leading-5 text-[#1E1935] placeholder:text-[#706B88] focus:outline-none max-h-36 overflow-y-auto"
             />
 
             {isStreaming ? (
@@ -486,7 +493,7 @@ export function ChatPane({
                 type="button"
                 onClick={onStopStreaming}
                 aria-label="Stop generating"
-                className="w-9 h-9 rounded-lg bg-[#2E2252] hover:bg-[#3E2E6E] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-lg bg-[#2E2252] hover:bg-[#3E2E6E] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
                 <Square className="w-3.5 h-3.5 fill-current" />
               </button>
@@ -495,7 +502,7 @@ export function ChatPane({
                 type="submit"
                 aria-label="Send message"
                 disabled={!input.trim()}
-                className="w-9 h-9 rounded-lg bg-[#185ABD] hover:bg-[#103F91] disabled:bg-[#E4E9F2] disabled:text-[#8E98AE] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-lg bg-[#185ABD] hover:bg-[#103F91] disabled:bg-[#E4E9F2] disabled:text-[#8E98AE] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
                 <ArrowUp className="w-4 h-4" />
               </button>

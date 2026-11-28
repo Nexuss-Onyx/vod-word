@@ -58,7 +58,7 @@ export function AttachmentPopover({
       ref={popoverRef}
       role="dialog"
       aria-label="Recent attachments and upload"
-      className="absolute bottom-full left-0 mb-2 w-80 sm:w-96 rounded-xl border border-[#D9E1EF] bg-white shadow-[0_12px_32px_rgba(46,34,82,0.14)] z-30 overflow-hidden"
+      className="absolute bottom-full left-0 mb-2 w-[min(calc(100vw-1.5rem),24rem)] rounded-xl border border-[#D9E1EF] bg-white shadow-[0_12px_32px_rgba(46,34,82,0.14)] z-30 overflow-hidden"
     >
       {/* Upload Action Header */}
       <div className="px-3.5 py-2.5 border-b border-[#D9E1EF] flex items-center justify-between gap-2 bg-[#F4F6FB]">
@@ -66,7 +66,7 @@ export function AttachmentPopover({
           type="button"
           disabled={isUploading}
           onClick={onTriggerUpload}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#185ABD] hover:bg-[#103F91] text-white text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#185ABD]"
+          className="inline-flex items-center gap-2 px-3 py-2 sm:py-1.5 rounded-lg bg-[#185ABD] hover:bg-[#103F91] text-white text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#185ABD]"
         >
           {isUploading ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -80,7 +80,7 @@ export function AttachmentPopover({
           type="button"
           onClick={onClose}
           aria-label="Close attachments menu"
-          className="p-1.5 rounded-lg text-[#585470] hover:text-[#2E2252] hover:bg-[#D9E1EF]/60 cursor-pointer"
+          className="w-8 h-8 rounded-lg text-[#585470] hover:text-[#2E2252] hover:bg-[#D9E1EF]/60 flex items-center justify-center cursor-pointer shrink-0"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -93,7 +93,7 @@ export function AttachmentPopover({
       )}
 
       {/* Categorized Recent Files List */}
-      <div className="max-h-72 overflow-y-auto p-2.5 space-y-3">
+      <div className="max-h-64 sm:max-h-72 overflow-y-auto p-2.5 space-y-3">
         {groups.length === 0 ? (
           <div className="py-6 text-center text-xs text-[#585470]">
             No documents yet. Upload a .docx file to begin.
@@ -116,7 +116,7 @@ export function AttachmentPopover({
                         onSelectFileToAttach(file);
                         onClose();
                       }}
-                      className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer"
+                      className="flex-1 min-w-0 min-h-[40px] flex items-center gap-2.5 text-left cursor-pointer"
                     >
                       <WordDocIcon className="w-8 h-8 shrink-0" />
                       <div className="min-w-0">
@@ -136,7 +136,7 @@ export function AttachmentPopover({
                         onClose();
                       }}
                       aria-label={`Preview ${file.filename}`}
-                      className="p-1.5 rounded-lg text-[#585470] hover:text-[#185ABD] hover:bg-white cursor-pointer shrink-0"
+                      className="w-8 h-8 rounded-lg text-[#585470] hover:text-[#185ABD] hover:bg-white flex items-center justify-center cursor-pointer shrink-0"
                     >
                       <Eye className="w-3.5 h-3.5" />
                     </button>

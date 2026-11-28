@@ -166,16 +166,16 @@ export function DocxViewerPane({ file, onClose, onAskToEdit }: DocxViewerPanePro
       aria-label="DOCX Reader and Viewer"
       className={
         isExpanded
-          ? 'fixed inset-0 z-50 bg-[#E9EEF8] flex flex-col'
-          : 'w-full lg:w-[500px] xl:w-[580px] border-l border-[#D9E1EF] bg-[#E9EEF8] flex flex-col shrink-0'
+          ? 'fixed inset-0 z-50 bg-[#E9EEF8] flex flex-col min-w-0 min-h-0'
+          : 'w-full lg:w-[500px] xl:w-[580px] lg:border-l border-[#D9E1EF] bg-[#E9EEF8] flex flex-col shrink-0 min-w-0 min-h-0'
       }
     >
       {/* Viewer Header */}
-      <div className="px-4 py-3 bg-white border-b border-[#D9E1EF] flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <WordDocIcon className="w-8 h-8 shrink-0" />
+      <div className="px-3 sm:px-4 py-2.5 sm:py-3 bg-white border-b border-[#D9E1EF] flex items-center justify-between gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+          <WordDocIcon className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
           <div className="min-w-0">
-            <h2 className="font-display text-sm font-semibold text-[#1E1935] truncate">
+            <h2 className="font-display text-xs sm:text-sm font-semibold text-[#1E1935] truncate">
               {file.filename}
             </h2>
             <p className="text-[11px] text-[#585470] font-mono-tabular truncate">
@@ -184,30 +184,33 @@ export function DocxViewerPane({ file, onClose, onAskToEdit }: DocxViewerPanePro
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => onAskToEdit(file)}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#2E2252] bg-[#F4F6FB] hover:bg-[#E8F0FC] hover:text-[#103F91] border border-[#D9E1EF] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            aria-label="Edit in Chat"
+            className="px-2 sm:px-2.5 py-1.5 min-h-[34px] rounded-lg text-xs font-medium text-[#2E2252] bg-[#F4F6FB] hover:bg-[#E8F0FC] hover:text-[#103F91] border border-[#D9E1EF] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
-            <Pencil className="w-3.5 h-3.5 text-[#185ABD]" />
-            <span>Edit in Chat</span>
+            <Pencil className="w-3.5 h-3.5 text-[#185ABD] shrink-0" />
+            <span className="hidden sm:inline">Edit in Chat</span>
+            <span className="sm:hidden">Edit</span>
           </button>
 
           <a
             href={`/api/files/${encodeURIComponent(file.id)}/download`}
             download={file.filename}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-white bg-[#185ABD] hover:bg-[#103F91] inline-flex items-center gap-1.5 whitespace-nowrap"
+            aria-label={`Download ${file.filename}`}
+            className="px-2 sm:px-2.5 py-1.5 min-h-[34px] rounded-lg text-xs font-medium text-white bg-[#185ABD] hover:bg-[#103F91] inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Download</span>
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">Download</span>
           </a>
 
           <button
             type="button"
             onClick={() => setIsExpanded((v) => !v)}
             aria-label={isExpanded ? 'Exit fullscreen viewer' : 'Expand DOCX viewer'}
-            className="p-1.5 rounded-lg text-[#585470] hover:text-[#2E2252] hover:bg-[#ECEFF7] cursor-pointer"
+            className="hidden lg:inline-flex p-1.5 rounded-lg text-[#585470] hover:text-[#2E2252] hover:bg-[#ECEFF7] cursor-pointer"
           >
             {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
@@ -216,7 +219,7 @@ export function DocxViewerPane({ file, onClose, onAskToEdit }: DocxViewerPanePro
             type="button"
             onClick={onClose}
             aria-label="Close DOCX viewer"
-            className="p-1.5 rounded-lg text-[#585470] hover:text-[#2E2252] hover:bg-[#ECEFF7] cursor-pointer"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg text-[#585470] hover:text-[#2E2252] hover:bg-[#ECEFF7] flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -224,50 +227,53 @@ export function DocxViewerPane({ file, onClose, onAskToEdit }: DocxViewerPanePro
       </div>
 
       {/* Viewer Mode Switcher & Zoom Controls */}
-      <div className="px-4 py-2 bg-[#F4F6FB] border-b border-[#D9E1EF] flex items-center justify-between gap-2 shrink-0">
+      <div className="px-3 sm:px-4 py-2 bg-[#F4F6FB] border-b border-[#D9E1EF] flex items-center justify-between gap-2 shrink-0">
         <div
           role="tablist"
           aria-label="Document view modes"
-          className="inline-flex items-center gap-1 p-1 bg-[#E2E9F5] rounded-lg"
+          className="inline-flex items-center gap-0.5 sm:gap-1 p-1 bg-[#E2E9F5] rounded-lg overflow-x-auto no-scrollbar max-w-full min-w-0"
         >
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'document'}
             onClick={() => setMode('document')}
-            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-2 sm:px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
               mode === 'document'
                 ? 'bg-white text-[#103F91] shadow-xs'
                 : 'text-[#585470] hover:text-[#1E1935]'
             }`}
           >
-            Document View
+            <span className="sm:hidden">Document</span>
+            <span className="hidden sm:inline">Document View</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'structure'}
             onClick={() => setMode('structure')}
-            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-2 sm:px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
               mode === 'structure'
                 ? 'bg-white text-[#103F91] shadow-xs'
                 : 'text-[#585470] hover:text-[#1E1935]'
             }`}
           >
-            Structure &amp; Redlines
+            <span className="sm:hidden">Structure</span>
+            <span className="hidden sm:inline">Structure &amp; Redlines</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'xml'}
             onClick={() => setMode('xml')}
-            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-2 sm:px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
               mode === 'xml'
                 ? 'bg-white text-[#103F91] shadow-xs'
                 : 'text-[#585470] hover:text-[#1E1935]'
             }`}
           >
-            OOXML Source
+            <span className="sm:hidden">OOXML</span>
+            <span className="hidden sm:inline">OOXML Source</span>
           </button>
         </div>
 
@@ -306,13 +312,21 @@ export function DocxViewerPane({ file, onClose, onAskToEdit }: DocxViewerPanePro
           )}
 
           {inspection?.validation && (
-            <div className="hidden sm:inline-flex items-center gap-1 text-xs text-[#2E2252] whitespace-nowrap">
+            <div
+              title={inspection.validation.valid ? 'OOXML Valid' : 'OOXML Warnings'}
+              className="hidden sm:inline-flex items-center gap-1 text-xs text-[#2E2252] whitespace-nowrap"
+            >
               <CheckCircle2
-                className={`w-3.5 h-3.5 ${
+                className={`w-3.5 h-3.5 shrink-0 ${
                   inspection.validation.valid ? 'text-[#16A34A]' : 'text-[#D97706]'
                 }`}
               />
-              <span>{inspection.validation.valid ? 'OOXML Valid' : 'Warnings'}</span>
+              <span className="lg:hidden 2xl:inline">
+                {inspection.validation.valid ? 'OOXML Valid' : 'Warnings'}
+              </span>
+              <span className="hidden lg:inline 2xl:hidden">
+                {inspection.validation.valid ? 'Valid' : 'Warn'}
+              </span>
             </div>
           )}
         </div>
@@ -340,12 +354,12 @@ export function DocxViewerPane({ file, onClose, onAskToEdit }: DocxViewerPanePro
         />
 
         {mode === 'structure' && (
-          <div className="p-5 space-y-5 max-w-3xl mx-auto">
+          <div className="p-3 sm:p-5 space-y-4 sm:space-y-5 max-w-3xl mx-auto">
             {!inspection ? (
               <p className="text-sm text-[#585470]">Loading document structure...</p>
             ) : (
               <>
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
                   <div className="rounded-xl border border-[#D9E1EF] bg-white p-3">
                     <div className="text-[11px] text-[#585470]">Words</div>
                     <div className="text-lg font-semibold text-[#1E1935] font-mono-tabular mt-0.5">
